@@ -6,8 +6,8 @@ A local web app to download YouTube videos and audio without ads or wait times. 
 
 ## Screenshots
 
-![StreamPull Home](screenshots/home.png)
-![Playlist Download](screenshots/playlist.png)
+![StreamPull Home]("C:\Users\lokes\.gemini\antigravity\scratch\yt-downloader\screenshots\home.png.png")
+![Playlist Download]("C:\Users\lokes\.gemini\antigravity\scratch\yt-downloader\screenshots\playlist.png.png")
 
 ## Features
 
