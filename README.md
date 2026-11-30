@@ -6,8 +6,8 @@ A local web app to download YouTube videos and audio without ads or wait times. 
 
 ## Screenshots
 
-![StreamPull Home]("C:\Users\lokes\.gemini\antigravity\scratch\yt-downloader\screenshots\home.png.png")
-![Playlist Download]("C:\Users\lokes\.gemini\antigravity\scratch\yt-downloader\screenshots\playlist.png.png")
+![StreamPull Home](screenshots/home.png)
+![Playlist Download](screenshots/playlist.png)
 
 ## Features
 
@@ -15,23 +15,22 @@ A local web app to download YouTube videos and audio without ads or wait times. 
 - Full playlist support with item selection
 - Up to 3 parallel downloads with progress bar
 - Native Save As dialog (no forced download location)
-- Animated Vanta.js fog background
 - Docker support — works on Windows, Linux, macOS
 
-## Roadmap
+## Coming Soon
 
-- [ ] Spotify track/playlist download support
-- [ ] JioSaavn song download support
-- [ ] Instagram Reels download
-- [ ] Browser extension for one-click download
+- Spotify track and playlist download
+- JioSaavn song download
+- Instagram Reels download
+- One-click browser extension
 
 ## Setup — Docker (Recommended)
 
-`ash
+```bash
 git clone https://github.com/lokeshreddydevireddy/streampull.git
 cd streampull
 docker compose up -d --build
-`
+```
 
 Open http://127.0.0.1:3000
 
@@ -39,17 +38,17 @@ Open http://127.0.0.1:3000
 
 **Requirements:** Node.js 18+, yt-dlp, ffmpeg
 
-`ash
+```bash
 pip install "yt-dlp[default]"
 npm install
 npm start
-`
+```
 
 ## Update yt-dlp
 
-`ash
+```bash
 pip install -U yt-dlp
-`
+```
 
 ## Legal
 
