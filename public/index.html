@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Downloader</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <h1>YouTube Downloader</h1>
+    </header>
+
+    <section class="card" aria-label="Download controls">
+      <form id="fetch-form" class="fetch-form" novalidate>
+        <div class="field">
+          <label for="url-input">YouTube URL</label>
+          <div class="input-row">
+            <input
+              id="url-input"
+              name="url"
+              type="url"
+              placeholder="https://www.youtube.com/watch?v=..."
+              autocomplete="off"
+              required
+            >
+            <button id="fetch-btn" type="submit" class="btn btn-secondary">Fetch</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="loading-box" class="status-banner status-loading" role="status" aria-live="polite" hidden>
+        Fetching media info...
+      </div>
+
+      <div id="error-box" class="error-box" role="alert" aria-live="polite" hidden></div>
+
+      <section id="preview-section" class="preview-section" aria-label="Media preview" hidden>
+        <div class="preview-card">
+          <img id="preview-thumb" class="preview-thumb" src="" alt="">
+          <div class="preview-meta">
+            <h2 id="preview-title" class="preview-title"></h2>
+            <p id="preview-duration" class="preview-duration"></p>
+          </div>
+        </div>
+
+        <div id="playlist-panel" class="playlist-panel" hidden>
+          <div class="playlist-toolbar">
+            <label class="checkbox-label">
+              <input id="select-all-checkbox" type="checkbox" checked>
+              <span>Select all</span>
+            </label>
+            <span id="selected-count" class="selected-count"></span>
+          </div>
+          <ul id="playlist-items" class="playlist-items" aria-label="Playlist items"></ul>
+        </div>
+      </section>
+
+      <div id="download-controls" class="download-controls" hidden>
+        <div class="options-grid">
+          <fieldset class="field fieldset-reset">
+            <legend class="label-text">Type</legend>
+            <div class="radio-group" role="radiogroup" aria-label="Media type">
+              <label class="radio-option">
+                <input type="radio" name="media-type" value="video" checked>
+                <span>Video (MP4)</span>
+              </label>
+              <label class="radio-option">
+                <input type="radio" name="media-type" value="audio">
+                <span>Audio</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="quality-select">Quality</label>
+            <select id="quality-select" name="quality">
+              <option value="best">Best available</option>
+              <option value="1080p">1080p</option>
+              <option value="720p">720p</option>
+              <option value="480p">480p</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="actions-row">
+          <button id="download-btn" type="button" class="btn btn-primary">Download</button>
+          <button id="cancel-btn" type="button" class="btn btn-secondary" hidden>Cancel</button>
+        </div>
+      </div>
+
+      <section id="progress-section" class="progress-section" aria-label="Download progress" hidden>
+        <div class="progress-header">
+          <span id="progress-status" class="progress-status" data-state="downloading">Downloading...</span>
+          <span id="progress-percent" class="progress-percent">0%</span>
+        </div>
+        <div
+          id="progress-track"
+          class="progress-track"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <div class="progress-details">
+          <span id="progress-speed">Speed: --</span>
+          <span id="progress-eta">ETA: --</span>
+        </div>
+        <ul id="item-progress-list" class="item-progress-list" aria-label="Per-item progress" hidden></ul>
+        <div id="failures-box" class="failures-box" role="status" hidden></div>
+        <div id="save-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+        <div id="retry-save-row" class="actions-row" hidden>
+          <button id="retry-save-btn" type="button" class="btn btn-secondary">Retry save</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
