@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import open from 'open';
-import { DOWNLOAD_DIR, HOST, PORT, PUBLIC_DIR } from './config.js';
+import { DIST_DIR, DOWNLOAD_DIR, HOST, PORT } from './config.js';
 import { checkRequiredTools, formatInstallInstructions } from './preflight.js';
 import { createApiRouter } from './routes/api.js';
 import { createJobManager } from './services/jobManager.js';
@@ -15,7 +15,7 @@ import { getInfo } from './services/ytdlp.js';
 export function createApp({ jobManager = createJobManager(), getInfoFn = getInfo } = {}) {
   const app = express();
   app.use(express.json());
-  app.use(express.static(PUBLIC_DIR));
+  app.use(express.static(DIST_DIR));
   app.use('/api', createApiRouter({ jobManager, getInfoFn }));
 
   app.use((err, _req, res, _next) => {
@@ -30,10 +30,12 @@ export function createApp({ jobManager = createJobManager(), getInfoFn = getInfo
 }
 
 export async function startServer() {
-  const preflight = await checkRequiredTools();
-  if (!preflight.ok) {
-    console.error(formatInstallInstructions(preflight.missing));
-    process.exit(1);
+  if (process.env.SKIP_PREFLIGHT !== '1') {
+    const preflight = await checkRequiredTools();
+    if (!preflight.ok) {
+      console.error(formatInstallInstructions(preflight.missing));
+      process.exit(1);
+    }
   }
 
   fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });

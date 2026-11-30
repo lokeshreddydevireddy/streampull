@@ -4,4 +4,7 @@ downloads
 .gitignore
 test
 npm-debug.log
-
+# The client/ source is used in Stage 1 (builder) only.
+# The production stage copies dist/ from the builder via COPY --from=builder,
+# so local dist/ is not needed in the build context either.
+dist

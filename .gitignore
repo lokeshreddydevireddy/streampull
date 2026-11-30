@@ -6,3 +6,4 @@ dist/
 *.log
 cookies.txt
 reference/
+temp/

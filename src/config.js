@@ -9,6 +9,7 @@ export const PORT = Number(process.env.PORT) || 3000;
 
 export const DOWNLOAD_DIR = path.join(ROOT_DIR, 'downloads');
 export const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
+export const DIST_DIR = path.join(ROOT_DIR, 'dist');
 
 export const VIDEO_FORMATS = {
   best: 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',

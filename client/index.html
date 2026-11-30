@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StreamPull</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /* ── Reset & fallback ── */
+      *, *::before, *::after { box-sizing: border-box; }
+      * { scroll-behavior: smooth; }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        /* Warm fallback shown before Vanta loads or when WebGL is unavailable */
+        background: #fff0e0;
+      }
+
+      body { position: relative; }
+
+      /* ── Vanta canvas: always fixed, full-viewport, behind all UI ── */
+      /* Vanta appends a <canvas> directly to the el (body).           */
+      /* Both class-based and tag-based selectors to be safe.          */
+      body > canvas,
+      .vanta-canvas {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        z-index: 0 !important;
+        pointer-events: none;
+      }
+
+      /* ── All direct content above the canvas ── */
+      body > #root {
+        position: relative;
+        z-index: 1;
+      }
+
+      /* ── Fix 2: subtle opacity fade on the main UI container ── */
+      /* Toggled via .gd-transitioning class added/removed in React. */
+      .gd-transitioning {
+        opacity: 0.85 !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+
+    <!-- Vanta FOG background — loaded after the React module so render is never blocked -->
+    <script src="/three.min.js"></script>
+    <script src="/vanta.fog.min.js"></script>
+    <script>
+      window.addEventListener('load', function () {
+        if (window.VANTA && window.VANTA.FOG) {
+          var effect = VANTA.FOG({
+            el: document.body,
+            mouseControls: true,
+            touchControls: true,
+            gyroControls: false,
+            minHeight: 200,
+            minWidth: 200,
+            highlightColor: 0xff6b35,
+            midtoneColor: 0xff9f1c,
+            lowlightColor: 0xc1440e,
+            baseColor: 0xfff0e0,
+            blurFactor: 0.6,
+            speed: 1.0,
+            zoom: 1.0
+          });
+
+          // Keep the canvas filling the full viewport on resize
+          window.addEventListener('resize', function () {
+            if (effect && effect.resize) effect.resize();
+          });
+        }
+      });
+    </script>
+  </body>
+</html>

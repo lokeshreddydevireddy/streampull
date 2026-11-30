@@ -1,3 +1,19 @@
+# ── Stage 1: Build the React frontend ────────────────────────────────────────
+FROM node:22-slim AS builder
+
+WORKDIR /app
+
+# Install all deps (including devDependencies for the build)
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Copy only what Vite needs to build
+COPY vite.config.ts tsconfig.json ./
+COPY client ./client
+
+RUN npm run build
+
+# ── Stage 2: Production image ─────────────────────────────────────────────────
 FROM node:22-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -15,11 +31,15 @@ RUN DENO_INSTALL=/usr/local sh -c "curl -fsSL https://deno.land/install.sh | sh"
 
 WORKDIR /app
 
+# Install only production dependencies
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
+# Copy backend source
 COPY src ./src
-COPY public ./public
+
+# Copy the pre-built frontend from Stage 1
+COPY --from=builder /app/dist ./dist
 
 RUN mkdir -p /app/downloads && chown -R node:node /app
 
@@ -31,4 +51,3 @@ USER node
 EXPOSE 3000
 
 CMD ["npm", "start"]
-
