@@ -120,7 +120,7 @@ export function saveRecent(entry: RecentEntry): RecentEntry[] {
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(next));
   } catch {
-    // storage unavailable (private mode) — history is a nicety, not a requirement
+    // storage unavailable (private mode) - history is a nicety, not a requirement
   }
   return next;
 }

@@ -63,7 +63,7 @@ function initialTheme(): "light" | "dark" {
     const stored = localStorage.getItem(THEME_KEY);
     if (stored === "light" || stored === "dark") return stored;
   } catch {
-    // storage blocked — fall through to the system preference
+    // storage blocked - fall through to the system preference
   }
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
@@ -561,7 +561,7 @@ export default function App() {
             <div className="sp-hero px-1 pt-1">
               <h1>Download from anywhere. Keep it forever.</h1>
               <p>
-                Paste a link from YouTube, Spotify, JioSaavn or Instagram. StreamPull runs on your own computer — no
+                Paste a link from YouTube, Spotify, JioSaavn or Instagram. StreamPull runs on your own computer - no
                 ads, no waiting, and the file is saved straight to your disk.
               </p>
             </div>

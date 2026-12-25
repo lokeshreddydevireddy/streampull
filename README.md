@@ -1,6 +1,6 @@
-# StreamPull 🎵
+# StreamPull
 
-> Download YouTube, Spotify, JioSaavn and Instagram media — fast, clean, ad-free.
+> Download YouTube, Spotify, JioSaavn and Instagram media. Fast, clean, no ads.
 
 A local web app (plus a one-click browser extension) to download videos, songs, playlists and reels without ads or wait times. Built with Node.js, yt-dlp and a clean animated UI.
 
@@ -18,18 +18,18 @@ A local web app (plus a one-click browser extension) to download videos, songs, 
 | **JioSaavn** | Songs, albums, playlists | M4A or MP3 with album, artist and cover art |
 | **Instagram** | Reels and video posts (carousels become a ZIP) | MP4, or audio only |
 
-- Paste a link and the site is detected automatically — paste, fetch and download in two clicks
+- Paste a link and the site is detected automatically - paste, fetch and download in two clicks
 - Playlists and albums with per-track selection, up to 3 parallel downloads and a ZIP at the end
 - Live progress, cancel at any time, native *Save As* dialog (no forced download folder)
 - **One-click browser extension** for Chrome, Edge and Brave (download it from the app, or load the `extension/` folder)
 - Light and dark theme, works on phones, recent-downloads list
-- Docker support — works on Windows, Linux, macOS
+- Docker support - works on Windows, Linux, macOS
 
 ### How Spotify downloads work
 
 Spotify audio is DRM protected, so StreamPull never touches Spotify's streams. It reads the public track list from the link, finds the matching song on YouTube (by duration, title and channel) and downloads that audio, then tags the file with Spotify's title, artist and cover. The audio is the YouTube version of the song, so length can differ by a few seconds from Spotify's.
 
-## Setup — Docker (Recommended)
+## Setup - Docker (Recommended)
 
 ```bash
 git clone https://github.com/lokeshreddydevireddy/streampull.git
@@ -39,9 +39,9 @@ docker compose up -d --build
 
 Open http://127.0.0.1:3000
 
-## Setup — Manual
+## Setup - Manual
 
-**Requirements:** Node.js 20+, yt-dlp, ffmpeg (Deno is optional — StreamPull uses its own Node.js when Deno is missing)
+**Requirements:** Node.js 20+, yt-dlp, ffmpeg (Deno is optional - StreamPull uses its own Node.js when Deno is missing)
 
 ```bash
 pip install -U "yt-dlp[default]"
@@ -75,8 +75,8 @@ Public reels usually work as-is. If Instagram (or an age-restricted YouTube vide
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | Where the server listens |
 | `YTDLP_BIN` | `yt-dlp` | Path to the yt-dlp binary |
 | `JS_RUNTIME` | auto (Deno, else Node) | JavaScript runtime for YouTube, e.g. `deno` or `node:/path/to/node` |
-| `COOKIES_FILE`, `COOKIES_FROM_BROWSER` | — | Login cookies, see above |
-| `NO_OPEN=1` or `--no-open` | — | Don't open the browser on start |
+| `COOKIES_FILE`, `COOKIES_FROM_BROWSER` | - | Login cookies, see above |
+| `NO_OPEN=1` or `--no-open` | - | Don't open the browser on start |
 
 ## Development
 
@@ -100,4 +100,4 @@ Download only content you own or have explicit permission to download. This tool
 
 ## License
 
-MIT — © 2026 Lokesh Reddy Devireddy
+MIT - © 2026 Lokesh Reddy Devireddy

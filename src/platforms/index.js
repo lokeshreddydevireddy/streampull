@@ -52,7 +52,7 @@ export const PLATFORMS = {
       if (!INSTAGRAM_PATH.test(parsed.pathname)) {
         return 'Paste a link to a specific Instagram reel or video post (instagram.com/reel/…).';
       }
-      // Strip tracking params (igsh etc.) — they are not needed and only add noise.
+      // Strip tracking params (igsh etc.) - they are not needed and only add noise.
       return { kind: 'reel', url: `https://www.instagram.com${parsed.pathname}` };
     },
   },

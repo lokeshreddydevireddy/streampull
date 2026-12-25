@@ -8,7 +8,7 @@ export interface PlatformInfo {
   audioOnly: boolean;
 }
 
-// Keep in sync with src/platforms/index.js — validated client-side so errors are instant.
+// Keep in sync with src/platforms/index.js - validated client-side so errors are instant.
 export const PLATFORM_LIST: PlatformInfo[] = [
   {
     id: "youtube",
