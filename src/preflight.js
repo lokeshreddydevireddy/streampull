@@ -3,7 +3,16 @@ import { spawn } from 'node:child_process';
 const REQUIRED_TOOLS = [
   { name: 'yt-dlp', bin: 'yt-dlp', args: ['--version'] },
   { name: 'ffmpeg', bin: 'ffmpeg', args: ['-version'] },
-  { name: 'deno', bin: 'deno', args: ['--version'] },
+];
+
+// Ways to launch yt-dlp, in order. pip installs on Windows often leave yt-dlp off PATH,
+// but "python -m yt_dlp" still works.
+const YTDLP_CANDIDATES = [
+  ...(process.env.YTDLP_BIN ? [{ bin: process.env.YTDLP_BIN, prefix: [] }] : []),
+  { bin: 'yt-dlp', prefix: [] },
+  { bin: 'python', prefix: ['-m', 'yt_dlp'] },
+  { bin: 'python3', prefix: ['-m', 'yt_dlp'] },
+  { bin: 'py', prefix: ['-m', 'yt_dlp'] },
 ];
 
 /**
@@ -22,6 +31,43 @@ function checkBinary(bin, args) {
     child.on('error', () => resolve(false));
     child.on('close', (code) => resolve(code === 0));
   });
+}
+
+/**
+ * Find a working way to launch yt-dlp.
+ * @returns {Promise<{ bin: string, prefix: string[] } | null>}
+ */
+export async function detectYtDlpCommand(candidates = YTDLP_CANDIDATES) {
+  for (const candidate of candidates) {
+    if (await checkBinary(candidate.bin, [...candidate.prefix, '--version'])) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Pick the JavaScript runtime yt-dlp uses for YouTube: Deno if installed,
+ * otherwise the Node.js that is already running this server (no extra install).
+ */
+export async function detectJsRuntime() {
+  if (process.env.JS_RUNTIME) return process.env.JS_RUNTIME;
+  if (await checkBinary('deno', ['--version'])) return 'deno';
+  return `node:${process.execPath}`;
+}
+
+/**
+ * Run all startup checks.
+ * @returns {Promise<{ ok: boolean, missing: string[], ytDlp: object | null, jsRuntime: string }>}
+ */
+export async function runPreflight() {
+  const [ytDlp, ffmpegOk, jsRuntime] = await Promise.all([
+    detectYtDlpCommand(),
+    checkBinary('ffmpeg', ['-version']),
+    detectJsRuntime(),
+  ]);
+  const missing = [];
+  if (!ytDlp) missing.push('yt-dlp');
+  if (!ffmpegOk) missing.push('ffmpeg');
+  return { ok: missing.length === 0, missing, ytDlp, jsRuntime };
 }
 
 /**
@@ -61,7 +107,7 @@ export function formatInstallInstructions(missing, platform = process.platform) 
   }
 
   lines.push('');
-  lines.push('Note: yt-dlp uses yt-dlp-ejs and Deno as its JavaScript runtime for YouTube extraction.');
+  lines.push('Note: Deno is optional. Without it StreamPull uses its own Node.js as the JavaScript runtime for YouTube.');
   return lines.join('\n');
 }
 

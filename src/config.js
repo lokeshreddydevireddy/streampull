@@ -20,6 +20,15 @@ export const VIDEO_FORMATS = {
 
 export const AUDIO_FORMATS = new Set(['m4a', 'mp3']);
 
+// Instagram serves one mp4 per reel, so there is only a single "best" video quality.
+export const INSTAGRAM_VIDEO_SELECTOR = 'bv*+ba/b';
+
+// Optional login cookies (needed by Instagram for many reels, and by YouTube for age-gated videos).
+//   COOKIES_FILE=path/to/cookies.txt   or a cookies.txt file in the project root
+//   COOKIES_FROM_BROWSER=chrome        (any browser name yt-dlp understands)
+export const COOKIES_FILE = process.env.COOKIES_FILE || path.join(ROOT_DIR, 'cookies.txt');
+export const COOKIES_FROM_BROWSER = process.env.COOKIES_FROM_BROWSER || '';
+
 export const ALLOWED_HOSTS = new Set([
   'youtube.com',
   'www.youtube.com',

@@ -185,7 +185,7 @@ describe('Backend API endpoints', () => {
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type'), /text\/html/);
     const html = await res.text();
-    assert.match(html, /YouTube Downloader/);
+    assert.match(html, /StreamPull/);
   });
 
   it('GET /api/health returns ok', async () => {

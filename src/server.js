@@ -4,15 +4,16 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import open from 'open';
 import { DIST_DIR, DOWNLOAD_DIR, HOST, PORT } from './config.js';
-import { checkRequiredTools, formatInstallInstructions } from './preflight.js';
+import { formatInstallInstructions, runPreflight } from './preflight.js';
 import { createApiRouter } from './routes/api.js';
 import { createJobManager } from './services/jobManager.js';
-import { getInfo } from './services/ytdlp.js';
+import { getMediaInfo } from './services/mediaInfo.js';
+import { setJsRuntime, setYtDlpCommand } from './services/ytdlp.js';
 
 /**
  * Create the configured Express application.
  */
-export function createApp({ jobManager = createJobManager(), getInfoFn = getInfo } = {}) {
+export function createApp({ jobManager = createJobManager(), getInfoFn = getMediaInfo } = {}) {
   const app = express();
   app.use(express.json());
   app.use(express.static(DIST_DIR));
@@ -31,11 +32,13 @@ export function createApp({ jobManager = createJobManager(), getInfoFn = getInfo
 
 export async function startServer() {
   if (process.env.SKIP_PREFLIGHT !== '1') {
-    const preflight = await checkRequiredTools();
+    const preflight = await runPreflight();
     if (!preflight.ok) {
       console.error(formatInstallInstructions(preflight.missing));
       process.exit(1);
     }
+    setYtDlpCommand(preflight.ytDlp);
+    setJsRuntime(preflight.jsRuntime);
   }
 
   fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
@@ -46,7 +49,7 @@ export async function startServer() {
     const server = app.listen(PORT, HOST, async () => {
       console.log(`Server listening at ${url}`);
       const isDocker = process.env.DOCKER === '1' || fs.existsSync('/.dockerenv');
-      if (process.env.NO_OPEN !== '1' && !isDocker) {
+      if (process.env.NO_OPEN !== '1' && !process.argv.includes('--no-open') && !isDocker) {
         try {
           await open(url);
         } catch (err) {

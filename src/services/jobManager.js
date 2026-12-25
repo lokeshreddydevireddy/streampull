@@ -5,15 +5,30 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { DOWNLOAD_DIR } from '../config.js';
 import { sanitizeFilename } from '../utils/sanitizeFilename.js';
-import { parseProgressLine, spawnDownload } from './ytdlp.js';
+import { findYouTubeMatch, getTrackMeta } from './spotify.js';
+import { tagAudio } from './tagger.js';
+import { friendlyError, parseProgressLine, spawnDownload } from './ytdlp.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_CONCURRENT_DOWNLOADS = 3;
+const JOB_RETENTION_MS = 2 * 60 * 60 * 1000;
+const IGNORED_EXTENSIONS = new Set([
+  '.part', '.ytdl', '.temp', '.tmp', '.jpg', '.jpeg', '.png', '.webp', '.json', '.vtt', '.srt', '.description',
+]);
+
+/** Default Spotify resolver: read the track, then find its best YouTube match. */
+async function defaultResolveSpotify(trackUrl) {
+  const meta = await getTrackMeta(trackUrl);
+  const match = await findYouTubeMatch(meta);
+  return { meta, match };
+}
 
 export function createJobManager({
   downloadDir = DOWNLOAD_DIR,
   spawnFn = spawn,
   maxConcurrency = MAX_CONCURRENT_DOWNLOADS,
+  resolveSpotify = defaultResolveSpotify,
+  tagFn = tagAudio,
 } = {}) {
   const resolvedBaseDir = path.resolve(downloadDir);
   const jobs = new Map();
@@ -24,6 +39,7 @@ export function createJobManager({
       id: item.id,
       title: item.title,
       status: item.status,
+      phase: item.phase,
       percent: item.percent,
       speed: item.speed,
       eta: item.eta,
@@ -39,6 +55,7 @@ export function createJobManager({
       title: job.title,
       type: job.type,
       format: job.format,
+      platform: job.platform,
       isPlaylist: job.items.length > 1,
       status: job.status,
       percent: job.percent,
@@ -74,24 +91,21 @@ export function createJobManager({
     );
   }
 
-  function findDownloadedFile(itemDir) {
-    if (!fs.existsSync(itemDir)) return null;
-    const entries = fs.readdirSync(itemDir, { withFileTypes: true });
-    const fileEntry = entries.find(
-      (entry) =>
-        entry.isFile() &&
-        !entry.name.endsWith('.part') &&
-        !entry.name.endsWith('.ytdl')
-    );
-    if (!fileEntry) return null;
-
-    const fullPath = path.join(itemDir, fileEntry.name);
-    if (!isInsideBaseDir(fullPath)) return null;
-
-    return {
-      filename: sanitizeFilename(fileEntry.name),
-      filePath: fullPath,
-    };
+  function listDownloadedFiles(itemDir) {
+    if (!fs.existsSync(itemDir)) return [];
+    return fs
+      .readdirSync(itemDir, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isFile() &&
+          !entry.name.startsWith('.') &&
+          !IGNORED_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
+      )
+      .map((entry) => ({
+        filename: sanitizeFilename(entry.name),
+        filePath: path.join(itemDir, entry.name),
+      }))
+      .filter((file) => isInsideBaseDir(file.filePath));
   }
 
   function recomputeOverallProgress(job) {
@@ -212,25 +226,71 @@ export function createJobManager({
     }
   }
 
-  function runItem(job, item) {
-    return new Promise((resolve) => {
-      if (job.status === 'cancelled') {
-        item.status = 'cancelled';
-        resolve();
+  function failItem(job, item, itemDir, message) {
+    item.status = 'error';
+    item.phase = null;
+    item.error = message;
+    cleanupDir(itemDir);
+    recomputeOverallProgress(job);
+    notify(job);
+  }
+
+  async function runItem(job, item) {
+    if (job.status === 'cancelled') {
+      item.status = 'cancelled';
+      return;
+    }
+
+    const itemDir = path.join(job.jobDir, 'items', String(item.index));
+    fs.mkdirSync(itemDir, { recursive: true });
+
+    item.status = 'downloading';
+    item.phase = 'downloading';
+    notify(job);
+
+    // What yt-dlp should actually fetch. Spotify tracks are matched to a YouTube video first.
+    let source = { url: item.url, platform: job.platform, outputName: undefined };
+    if (job.platform === 'instagram' && item.title && item.title !== 'Video') {
+      // Instagram's own titles are generic ("Video by ..."); use the caption we showed the user.
+      source.outputName = sanitizeFilename(item.title, 'instagram-reel');
+    }
+    let spotifyMeta = null;
+
+    if (job.platform === 'spotify') {
+      item.phase = 'matching';
+      notify(job);
+      try {
+        const { meta, match } = await resolveSpotify(item.url);
+        spotifyMeta = meta;
+        source = {
+          url: match.url,
+          platform: 'youtube',
+          outputName: sanitizeFilename(`${meta.artist} - ${meta.title}`, 'track'),
+        };
+      } catch (err) {
+        if (job.status === 'cancelled') {
+          item.status = 'cancelled';
+          return;
+        }
+        failItem(job, item, itemDir, err.message || 'Could not find this track.');
         return;
       }
-
-      const itemDir = path.join(job.jobDir, 'items', String(item.index));
-      fs.mkdirSync(itemDir, { recursive: true });
-
-      item.status = 'downloading';
+      if (job.status === 'cancelled') {
+        item.status = 'cancelled';
+        return;
+      }
+      item.phase = 'downloading';
       notify(job);
+    }
 
+    await new Promise((resolve) => {
       const child = spawnDownload({
         type: job.type,
         format: job.format,
         outputDir: itemDir,
-        url: item.url,
+        url: source.url,
+        platform: source.platform,
+        outputName: source.outputName,
         spawnFn,
       });
       item.process = child;
@@ -265,6 +325,7 @@ export function createJobManager({
 
       child.on('error', (err) => {
         item.process = null;
+        item.phase = null;
         if (job.status === 'cancelled') {
           item.status = 'cancelled';
         } else {
@@ -276,33 +337,57 @@ export function createJobManager({
         resolve();
       });
 
-      child.on('close', (code) => {
+      child.on('close', async (code) => {
         item.process = null;
 
         if (job.status === 'cancelled' || item.status === 'cancelled') {
           item.status = 'cancelled';
+          item.phase = null;
           resolve();
           return;
         }
 
-        if (code === 0) {
-          const found = findDownloadedFile(itemDir);
-          if (found) {
-            item.status = 'completed';
-            item.percent = 100;
-            item.filename = found.filename;
-            item.filePath = found.filePath;
+        try {
+          if (code === 0) {
+            let files = listDownloadedFiles(itemDir);
+            if (files.length === 0) {
+              item.status = 'error';
+              item.error = 'Download finished, but output file was not found.';
+              cleanupDir(itemDir);
+            } else {
+              let found = files[0];
+              if (files.length > 1) {
+                // e.g. an Instagram carousel post: bundle every video into one ZIP.
+                const zipName = `${sanitizeFilename(item.title, 'download')}.zip`;
+                const zipPath = path.join(itemDir, zipName);
+                await createZipArchive(zipPath, files);
+                found = { filename: zipName, filePath: zipPath };
+              } else if (spotifyMeta) {
+                item.phase = 'tagging';
+                notify(job);
+                await tagFn(found.filePath, {
+                  title: spotifyMeta.title,
+                  artist: spotifyMeta.artist,
+                  coverUrl: spotifyMeta.thumbnail,
+                });
+              }
+              item.status = 'completed';
+              item.percent = 100;
+              item.filename = found.filename;
+              item.filePath = found.filePath;
+            }
           } else {
             item.status = 'error';
-            item.error = 'Download finished, but output file was not found.';
+            item.error = friendlyError(stderrText, source.platform, code);
             cleanupDir(itemDir);
           }
-        } else {
+        } catch (err) {
           item.status = 'error';
-          item.error = stderrText.trim() || `yt-dlp exited with code ${code}`;
+          item.error = `Failed to finish download: ${err.message}`;
           cleanupDir(itemDir);
         }
 
+        item.phase = null;
         recomputeOverallProgress(job);
         notify(job);
         resolve();
@@ -327,7 +412,19 @@ export function createJobManager({
     await finalizeJob(job);
   }
 
-  function createJob({ url, title, type = 'video', format = 'best', items }) {
+  function reapOldJobs() {
+    const cutoff = Date.now() - JOB_RETENTION_MS;
+    for (const [id, job] of jobs) {
+      const finished = job.status === 'completed' || job.status === 'error' || job.status === 'cancelled';
+      if (finished && job.createdAt < cutoff && job.subscribers.size === 0) {
+        cleanupDir(job.jobDir);
+        jobs.delete(id);
+      }
+    }
+  }
+
+  function createJob({ url, title, type = 'video', format = 'best', items, platform = 'youtube' }) {
+    reapOldJobs();
     const id = crypto.randomUUID();
     const jobDir = path.join(resolvedBaseDir, id);
     fs.mkdirSync(jobDir, { recursive: true });
@@ -340,6 +437,7 @@ export function createJobManager({
             title: item.title || `Item ${idx + 1}`,
             url: item.url,
             status: 'queued',
+            phase: null,
             percent: 0,
             speed: null,
             eta: null,
@@ -355,6 +453,7 @@ export function createJobManager({
               title: title || 'Video',
               url,
               status: 'queued',
+              phase: null,
               percent: 0,
               speed: null,
               eta: null,
@@ -371,6 +470,8 @@ export function createJobManager({
       title: title || normalizedItems[0]?.title || 'download',
       type,
       format,
+      platform,
+      createdAt: Date.now(),
       status: 'downloading',
       percent: 0,
       speed: null,
