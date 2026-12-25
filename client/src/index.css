@@ -8,3 +8,207 @@ body {
   overflow-x: clip;
 }
 
+
+/* ── StreamPull extras (variables come from .gd-app in glassy-dashboard.tsx) ── */
+
+.sp-hero h1 {
+  margin: 0;
+  font-size: clamp(22px, 3.4vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.sp-hero p {
+  margin: 6px 0 0;
+  max-width: 52ch;
+  color: var(--gd-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px 6px 8px;
+  border: 1px solid var(--gd-line);
+  border-radius: 999px;
+  background: var(--gd-inner);
+  color: var(--gd-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sp-chip:hover:not(:disabled) {
+  background: var(--gd-raised);
+  transform: translateY(-1px);
+}
+
+.sp-chip[data-active="true"] {
+  background: var(--gd-raised);
+  border-color: var(--gd-ink);
+  box-shadow: 0 5px 16px rgb(var(--gd-dark-shadow) / 20%);
+}
+
+.sp-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sp-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.sp-input-wrap > .sp-input-icon {
+  position: absolute;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--gd-muted);
+}
+
+.sp-input-wrap > .gd-input {
+  height: 46px;
+  padding-left: 42px;
+  padding-right: 40px;
+  font-size: 13.5px;
+  border-radius: 14px;
+}
+
+.sp-input-wrap > .gd-input:focus {
+  outline: 2px solid var(--gd-focus);
+  outline-offset: 1px;
+  background: var(--gd-raised);
+}
+
+.sp-input-clear {
+  position: absolute;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gd-muted);
+  cursor: pointer;
+}
+
+.sp-input-clear:hover {
+  background: var(--gd-line);
+  color: var(--gd-ink);
+}
+
+.sp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gd-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.sp-link:hover {
+  color: var(--gd-ink);
+  background: var(--gd-inner);
+}
+
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gd-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sp-row:hover:not(:disabled) {
+  background: var(--gd-inner);
+}
+
+.sp-code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--gd-inner);
+  border: 1px solid var(--gd-line);
+  font-size: 11px;
+}
+
+.sp-skeleton {
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--gd-inner) 25%, var(--gd-raised) 50%, var(--gd-inner) 75%);
+  background-size: 200% 100%;
+  animation: sp-shimmer 1.3s linear infinite;
+}
+
+@keyframes sp-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.sp-bar {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.18s ease;
+  overflow: hidden;
+}
+
+.sp-bar[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 45%), transparent);
+  transform: translateX(-100%);
+  animation: sp-sheen 1.4s ease-in-out infinite;
+}
+
+@keyframes sp-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.sp-pulse {
+  animation: sp-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes sp-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-skeleton,
+  .sp-bar[data-active="true"]::after,
+  .sp-pulse {
+    animation: none;
+  }
+}

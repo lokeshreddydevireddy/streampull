@@ -1,56 +1,39 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, CheckCircle2, Download, Film, FolderDown, Loader2, Music, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ClipboardPaste,
+  Download,
+  Film,
+  FolderDown,
+  Headphones,
+  Link2,
+  Loader2,
+  Music,
+  X,
+} from "lucide-react";
 import { gsap } from "gsap";
 import GlassFolder, { type FolderFile } from "@/components/ui/glass-folder-cards";
 import { GlassyShell } from "@/components/ui/glassy-dashboard";
-
-type MediaType = "video" | "audio";
-
-interface MediaItem {
-  id: string | null;
-  title: string;
-  duration: number | null;
-  url: string | null;
-  thumbnail: string | null;
-}
-
-interface MediaInfo {
-  type: "video" | "playlist";
-  title: string;
-  thumbnail: string | null;
-  duration?: number | null;
-  items: MediaItem[];
-}
-
-interface JobItemProgress {
-  index: number;
-  id: string | null;
-  title: string;
-  status: "queued" | "downloading" | "completed" | "error" | "cancelled";
-  percent: number;
-  speed: string | null;
-  eta: string | null;
-  filename: string | null;
-  error: string | null;
-}
-
-interface JobFailure {
-  index: number;
-  title: string;
-  error: string;
-}
-
-interface JobState {
-  id: string;
-  status: "queued" | "downloading" | "packaging" | "completed" | "cancelled" | "error";
-  percent: number;
-  speed: string | null;
-  eta: string | null;
-  filename: string | null;
-  error: string | null;
-  items: JobItemProgress[];
-  failures: JobFailure[];
-}
+import { ExtensionCard } from "@/components/ExtensionCard";
+import { PlatformChips } from "@/components/PlatformChips";
+import { PlatformIcon } from "@/components/PlatformIcon";
+import { RecentList } from "@/components/RecentList";
+import {
+  clearRecent,
+  formatDuration,
+  loadRecent,
+  qualityOptions,
+  sanitizeClientFilename,
+  saveRecent,
+  type JobItemProgress,
+  type JobState,
+  type MediaInfo,
+  type MediaItem,
+  type MediaType,
+  type RecentEntry,
+} from "@/lib/media";
+import { PLATFORMS, detectPlatform, validateUrl, type PlatformId } from "@/lib/platforms";
 
 interface SavePickerHandle {
   name: string;
@@ -66,19 +49,6 @@ declare global {
   }
 }
 
-const QUALITY_OPTIONS: Record<MediaType, Array<{ value: string; label: string }>> = {
-  video: [
-    { value: "best", label: "Best available (MP4)" },
-    { value: "1080p", label: "1080p (MP4)" },
-    { value: "720p", label: "720p (MP4)" },
-    { value: "480p", label: "480p (MP4)" },
-  ],
-  audio: [
-    { value: "m4a", label: "M4A (default)" },
-    { value: "mp3", label: "MP3" },
-  ],
-};
-
 const FILE_PICKER_TYPES: Record<string, { description: string; accept: Record<string, string[]> }> = {
   mp4: { description: "MP4 Video", accept: { "video/mp4": [".mp4"] } },
   m4a: { description: "M4A Audio", accept: { "audio/mp4": [".m4a"] } },
@@ -86,52 +56,45 @@ const FILE_PICKER_TYPES: Record<string, { description: string; accept: Record<st
   zip: { description: "ZIP Archive", accept: { "application/zip": [".zip"] } },
 };
 
-function sanitizeClientFilename(name: string): string {
-  const clean = name
-    .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^[.\s]+|[.\s]+$/g, "");
-  return (clean || "download").slice(0, 120);
-}
+const THEME_KEY = "streampull.theme";
 
-function formatDuration(seconds: number | null | undefined): string {
-  if (typeof seconds !== "number" || Number.isNaN(seconds) || seconds < 0) {
-    return "Duration unknown";
-  }
-  const total = Math.floor(seconds);
-  const hrs = Math.floor(total / 3600);
-  const mins = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
-}
-
-// Mirrors the ALLOWED_HOSTS set in src/config.js — no server round-trip needed
-const ALLOWED_HOSTS = new Set([
-  "youtube.com",
-  "www.youtube.com",
-  "m.youtube.com",
-  "music.youtube.com",
-  "youtu.be",
-]);
-
-function validateYouTubeUrl(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return "Enter a YouTube URL.";
+function initialTheme(): "light" | "dark" {
   try {
-    const { hostname } = new URL(trimmed);
-    if (!ALLOWED_HOSTS.has(hostname)) {
-      return "Only YouTube URLs are supported (youtube.com, youtu.be).";
-    }
-    return null; // valid
+    const stored = localStorage.getItem(THEME_KEY);
+    if (stored === "light" || stored === "dark") return stored;
   } catch {
-    return "Enter a valid URL (e.g. https://www.youtube.com/watch?v=…).";
+    // storage blocked — fall through to the system preference
   }
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function phaseLabel(item: JobItemProgress): string {
+  if (item.status === "completed") return "Done";
+  if (item.status === "error") return "Failed";
+  if (item.status === "cancelled") return "Cancelled";
+  if (item.status === "downloading") {
+    if (item.phase === "matching") return "Matching…";
+    if (item.phase === "tagging") return "Tagging…";
+    return `${Math.round(item.percent)}%`;
+  }
+  return "Queued";
+}
+
+function jobStatusText(job: JobState): string {
+  if (job.status === "packaging") return "Creating ZIP…";
+  if (job.status === "completed") return "Completed";
+  if (job.status === "cancelled") return "Cancelled";
+  if (job.status === "error") return "Failed";
+  if (job.items.length === 1) {
+    const phase = job.items[0].phase;
+    if (phase === "matching") return "Finding the best match…";
+    if (phase === "tagging") return "Adding tags & cover art…";
+  }
+  return "Downloading…";
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">(initialTheme);
   const [url, setUrl] = useState("");
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +108,8 @@ export default function App() {
   const [saveMessage, setSaveMessage] = useState<{ text: string; success: boolean } | null>(null);
   const [canRetrySave, setCanRetrySave] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
+  const [recent, setRecent] = useState<RecentEntry[]>(loadRecent);
+  const [urlValidationError, setUrlValidationError] = useState<string | null>(null);
 
   const eventSourceRef = useRef<EventSource | null>(null);
   const activeJobIdRef = useRef<string | null>(null);
@@ -154,39 +119,48 @@ export default function App() {
   const controlsRef = useRef<HTMLElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Fix 3: inline validation error shown without hitting the server
-  const [urlValidationError, setUrlValidationError] = useState<string | null>(null);
-
   const isDownloading = job?.status === "downloading" || job?.status === "queued" || job?.status === "packaging";
+  const detected = useMemo(() => detectPlatform(url), [url]);
+  const platform: PlatformId = info?.platform ?? "youtube";
+  const audioOnly = info ? PLATFORMS[info.platform].audioOnly : false;
+  const qualities = useMemo(() => qualityOptions(platform, mediaType), [platform, mediaType]);
 
-  // Fix 2: brief opacity fade when major state changes (fetch result or download start)
   const triggerTransition = useCallback(() => {
     const el = stageRef.current;
     if (!el) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     el.style.opacity = "0.85";
-    setTimeout(() => { el.style.opacity = "1"; }, 150);
+    setTimeout(() => {
+      el.style.opacity = "1";
+    }, 150);
   }, []);
 
-  // Fix 3: 300ms debounce URL validation — shows error without server round-trip
   const handleUrlChange = useCallback((raw: string) => {
     setUrl(raw);
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
-      if (!raw.trim()) {
-        setUrlValidationError(null);
-        return;
-      }
-      const err = validateYouTubeUrl(raw);
-      setUrlValidationError(err);
-    }, 300);
+      setUrlValidationError(raw.trim() ? validateUrl(raw).error : null);
+    }, 350);
   }, []);
 
   useEffect(() => {
-    setQuality(QUALITY_OPTIONS[mediaType][0].value);
-  }, [mediaType]);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    if (audioOnly) setMediaType("audio");
+  }, [audioOnly, info]);
+
+  useEffect(() => {
+    setQuality(qualities[0].value);
+  }, [qualities]);
 
   useEffect(() => {
     if (!info || info.type !== "playlist" || !selectAllRef.current) return;
@@ -234,7 +208,7 @@ export default function App() {
 
   const saveWithFileHandle = async (jobId: string, handle: SavePickerHandle) => {
     retryJobIdRef.current = jobId;
-    setSaveMessage({ text: "Saving file...", success: false });
+    setSaveMessage({ text: "Saving file…", success: false });
     setCanRetrySave(false);
 
     try {
@@ -256,27 +230,24 @@ export default function App() {
     }
   };
 
-  const handleFetch = async (e: FormEvent) => {
-    e.preventDefault();
+  const startFetch = async (raw: string) => {
     setError(null);
     setSaveMessage(null);
     setCanRetrySave(false);
     setFolderOpen(false);
 
-    // Fix 3: validate client-side before hitting the server
-    const trimmed = url.trim();
-    const validationErr = validateYouTubeUrl(trimmed);
-    if (validationErr) {
-      setError(validationErr);
-      setUrlValidationError(validationErr);
+    const trimmed = raw.trim();
+    const validation = validateUrl(trimmed);
+    if (validation.error) {
+      setUrlValidationError(validation.error);
       return;
     }
     setUrlValidationError(null);
 
-    // Fix 2: trigger fade as fetch begins
     triggerTransition();
     setFetching(true);
     setInfo(null);
+    setJob(null);
 
     try {
       const res = await fetch("/api/info", {
@@ -290,19 +261,67 @@ export default function App() {
       }
 
       const mediaInfo = data as MediaInfo;
-      triggerTransition(); // fade as results arrive
+      triggerTransition();
       setInfo(mediaInfo);
-      if (mediaInfo.type === "playlist") {
-        setSelectedIndices(new Set(mediaInfo.items.map((_, idx) => idx)));
-      } else {
-        setSelectedIndices(new Set([0]));
-      }
+      setUrl(trimmed);
+      setSelectedIndices(
+        mediaInfo.type === "playlist" ? new Set(mediaInfo.items.map((_, idx) => idx)) : new Set([0])
+      );
     } catch (err) {
       setInfo(null);
       setError(err instanceof Error ? err.message : "Failed to fetch media info.");
     } finally {
       setFetching(false);
     }
+  };
+
+  const handleFetch = (e: FormEvent) => {
+    e.preventDefault();
+    void startFetch(url);
+  };
+
+  // Open a link handed over by the browser extension: /?url=<media link>
+  useEffect(() => {
+    const incoming = new URLSearchParams(window.location.search).get("url");
+    if (!incoming) return;
+    window.history.replaceState({}, "", window.location.pathname);
+    setUrl(incoming);
+    void startFetch(incoming);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData("text").trim();
+    if (text && !validateUrl(text).error) {
+      e.preventDefault();
+      setUrl(text);
+      setUrlValidationError(null);
+      void startFetch(text);
+    }
+  };
+
+  const handlePasteButton = async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) return;
+      setUrl(text);
+      if (validateUrl(text).error) {
+        setUrlValidationError(validateUrl(text).error);
+      } else {
+        setUrlValidationError(null);
+        void startFetch(text);
+      }
+    } catch {
+      setUrlValidationError("Clipboard access was blocked. Press Ctrl+V in the box instead.");
+      inputRef.current?.focus();
+    }
+  };
+
+  const handleClear = () => {
+    setUrl("");
+    setUrlValidationError(null);
+    setError(null);
+    inputRef.current?.focus();
   };
 
   const handleToggleAll = (checked: boolean) => {
@@ -330,7 +349,7 @@ export default function App() {
 
     const trimmed = url.trim();
     if (!trimmed || !info) {
-      setError("Fetch a YouTube URL first.");
+      setError("Fetch a link first.");
       return;
     }
 
@@ -348,9 +367,13 @@ export default function App() {
     }
 
     const isMultiZip = Array.isArray(selectedItems) && selectedItems.length >= 2;
-    const ext = isMultiZip ? "zip" : mediaType === "audio" ? (quality === "mp3" ? "mp3" : "m4a") : "mp4";
+    const ext = isMultiZip || info.carousel ? "zip" : mediaType === "audio" ? (quality === "mp3" ? "mp3" : "m4a") : "mp4";
     const baseTitle =
-      selectedItems && selectedItems.length === 1 ? selectedItems[0].title : info.title || "download";
+      selectedItems && selectedItems.length === 1
+        ? selectedItems[0].title
+        : info.type === "video"
+          ? info.items[0]?.title || info.title
+          : info.title || "download";
     const suggestedName = `${sanitizeClientFilename(baseTitle)}.${ext}`;
 
     // Call showSaveFilePicker synchronously from the click handler before any await
@@ -391,7 +414,7 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           url: trimmed,
-          title: info.title,
+          title: info.type === "video" ? info.items[0]?.title || info.title : info.title,
           type: mediaType,
           format: quality,
           items: selectedItems,
@@ -415,6 +438,7 @@ export default function App() {
           closeEventSource();
           activeJobIdRef.current = null;
           setFolderOpen(true);
+          setRecent(saveRecent({ url: trimmed, title: info.title, platform: info.platform, at: Date.now() }));
 
           if (pendingFileHandleRef.current) {
             void saveWithFileHandle(nextJob.id, pendingFileHandleRef.current);
@@ -474,9 +498,22 @@ export default function App() {
     }
   };
 
+  const handlePickChip = (id: PlatformId) => {
+    setUrlValidationError(null);
+    setError(null);
+    inputRef.current?.focus();
+    // Show the shape of link this platform expects without overwriting anything the user typed.
+    if (!url.trim()) inputRef.current?.setAttribute("placeholder", PLATFORMS[id].example);
+  };
+
+  const handlePickRecent = (entry: RecentEntry) => {
+    setUrl(entry.url);
+    void startFetch(entry.url);
+  };
+
   const folderFiles: FolderFile[] = useMemo(() => {
     if (!info) return [];
-    const extLabel = mediaType === "audio" ? quality.toUpperCase() : "MP4";
+    const extLabel = info.carousel ? "ZIP" : mediaType === "audio" ? quality.toUpperCase() : "MP4";
     if (info.type === "playlist") {
       return info.items
         .filter((_, idx) => selectedIndices.has(idx))
@@ -487,7 +524,7 @@ export default function App() {
     }
     return [
       {
-        name: info.title,
+        name: info.items[0]?.title || info.title,
         meta: info.duration != null ? `${extLabel} · ${formatDuration(info.duration)}` : extLabel,
         image: info.thumbnail || undefined,
       },
@@ -499,6 +536,15 @@ export default function App() {
     [info?.title, folderFiles, job?.status]
   );
 
+  const thumbShape =
+    info?.platform === "spotify" || info?.platform === "jiosaavn"
+      ? "aspect-square w-28 sm:w-32"
+      : info?.platform === "instagram"
+        ? "aspect-[9/16] w-24 sm:w-28"
+        : "aspect-video w-full sm:w-44";
+
+  const showLanding = !info && !fetching;
+
   return (
     <GlassyShell
       theme={theme}
@@ -509,37 +555,71 @@ export default function App() {
         className="grid grid-cols-1 gap-4 md:grid-cols-[1.15fr_0.85fr] md:items-start"
         style={{ transition: "opacity 0.15s ease" }}
       >
-        {/* Left column: URL input, Fetch, Preview & Playlist selection */}
+        {/* Left column: link input, preview, track list */}
         <div className="flex min-w-0 flex-col gap-4">
-          <section className="gd-panel">
+          {showLanding && (
+            <div className="sp-hero px-1 pt-1">
+              <h1>Download from anywhere. Keep it forever.</h1>
+              <p>
+                Paste a link from YouTube, Spotify, JioSaavn or Instagram. StreamPull runs on your own computer — no
+                ads, no waiting, and the file is saved straight to your disk.
+              </p>
+            </div>
+          )}
+
+          <section className="gd-panel flex flex-col gap-3">
             <form onSubmit={handleFetch} className="flex flex-col gap-2" noValidate>
               <label htmlFor="url-input" className="text-xs font-bold tracking-wide uppercase opacity-80">
-                YouTube URL
+                Link
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  id="url-input"
-                  type="url"
-                  className={`gd-input flex-1${urlValidationError ? " border-[var(--gd-coral)]" : ""}`}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  value={url}
-                  onChange={(e) => handleUrlChange(e.target.value)}
-                  disabled={fetching || isDownloading}
-                  autoComplete="off"
-                  aria-describedby={urlValidationError ? "url-error" : undefined}
-                  aria-invalid={!!urlValidationError}
-                  required
-                />
-                <button
-                  type="submit"
-                  className="gd-primary sm:w-auto"
-                  disabled={fetching || isDownloading}
-                >
-                  {fetching ? <Loader2 size={15} className="animate-spin" /> : null}
-                  {fetching ? "Fetching..." : "Fetch"}
-                </button>
+                <div className="sp-input-wrap">
+                  <span className="sp-input-icon">
+                    {detected ? <PlatformIcon id={detected} size={20} /> : <Link2 size={17} />}
+                  </span>
+                  <input
+                    id="url-input"
+                    ref={inputRef}
+                    type="url"
+                    className={`gd-input${urlValidationError ? " border-[var(--gd-coral)]" : ""}`}
+                    placeholder="Paste a YouTube, Spotify, JioSaavn or Instagram link"
+                    value={url}
+                    onChange={(e) => handleUrlChange(e.target.value)}
+                    onPaste={handlePaste}
+                    disabled={fetching || isDownloading}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-describedby={urlValidationError ? "url-error" : undefined}
+                    aria-invalid={!!urlValidationError}
+                    required
+                  />
+                  {url && !fetching && !isDownloading && (
+                    <button type="button" className="sp-input-clear" onClick={handleClear} aria-label="Clear link">
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="gd-secondary"
+                    onClick={handlePasteButton}
+                    disabled={fetching || isDownloading}
+                    title="Paste from clipboard and fetch"
+                  >
+                    <ClipboardPaste size={15} />
+                    <span>Paste</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="gd-primary flex-1 sm:flex-none"
+                    disabled={fetching || isDownloading || !url.trim()}
+                  >
+                    {fetching ? <Loader2 size={15} className="animate-spin" /> : null}
+                    {fetching ? "Fetching…" : "Fetch"}
+                  </button>
+                </div>
               </div>
-              {/* Fix 3: instant client-side validation message, no server needed */}
               {urlValidationError && !fetching && (
                 <p id="url-error" role="alert" className="flex items-center gap-1.5 text-xs text-[var(--gd-coral)]">
                   <AlertCircle size={12} className="shrink-0" />
@@ -548,22 +628,13 @@ export default function App() {
               )}
             </form>
 
-            {fetching && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--gd-line)] bg-[var(--gd-inner)] px-3 py-2 text-xs text-[var(--gd-muted)]"
-              >
-                <Loader2 size={14} className="animate-spin" />
-                <span>Fetching video or playlist metadata...</span>
-              </div>
-            )}
+            {showLanding && <PlatformChips active={detected} onPick={handlePickChip} />}
 
             {error && (
               <div
                 role="alert"
                 aria-live="polite"
-                className="mt-3 flex items-start gap-2 rounded-xl border border-[var(--gd-coral)]/35 bg-[var(--gd-coral)]/10 px-3 py-2.5 text-xs font-semibold text-[var(--gd-coral)]"
+                className="flex items-start gap-2 rounded-xl border border-[var(--gd-coral)]/35 bg-[var(--gd-coral)]/10 px-3 py-2.5 text-xs font-semibold text-[var(--gd-coral)]"
               >
                 <AlertCircle size={15} className="mt-0.5 shrink-0" />
                 <span>{error}</span>
@@ -571,23 +642,84 @@ export default function App() {
             )}
           </section>
 
+          {showLanding && (
+            <section className="gd-panel grid gap-4 sm:grid-cols-3" aria-label="How it works">
+              {[
+                { step: "1", label: "Paste a link", detail: "Video, song, album, playlist or reel" },
+                { step: "2", label: "Fetch & choose", detail: "Audio or video, quality, tracks" },
+                { step: "3", label: "Download", detail: "Saved straight to your disk" },
+              ].map(({ step, label, detail }) => (
+                <div key={step} className="flex items-start gap-2.5">
+                  <span
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                    style={{ background: "var(--gd-teal)", color: "var(--gd-primary-ink)" }}
+                  >
+                    {step}
+                  </span>
+                  <div>
+                    <div className="text-[13px] font-semibold leading-tight">{label}</div>
+                    <div className="mt-0.5 text-[11.5px] leading-snug text-[var(--gd-muted)]">{detail}</div>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+
+          {fetching && (
+            <section className="gd-panel flex flex-col gap-3" role="status" aria-live="polite" aria-label="Loading">
+              <div className="flex items-center gap-3">
+                <div className="sp-skeleton h-20 w-32 shrink-0" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <div className="sp-skeleton h-4 w-4/5" />
+                  <div className="sp-skeleton h-3 w-2/5" />
+                </div>
+              </div>
+              <p className="flex items-center gap-2 text-xs text-[var(--gd-muted)]">
+                <Loader2 size={13} className="animate-spin" />
+                <span>Reading the link and loading details…</span>
+              </p>
+            </section>
+          )}
+
+          {showLanding && <RecentList items={recent} onPick={handlePickRecent} onClear={() => setRecent(clearRecent())} />}
+
           {info && (
             <section className="gd-panel flex flex-col gap-3" aria-label="Media preview">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <div className="flex gap-3">
                 {info.thumbnail && (
                   <img
                     src={info.thumbnail}
-                    alt={`Thumbnail for ${info.title}`}
-                    className="aspect-video w-full shrink-0 rounded-xl border border-[var(--gd-line)] object-cover sm:w-44"
+                    alt={`Cover for ${info.title}`}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                    className={`${thumbShape} shrink-0 self-start rounded-xl border border-[var(--gd-line)] object-cover`}
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-base font-bold leading-snug break-words">{info.title}</h1>
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase text-[var(--gd-muted)]">
+                    <PlatformIcon id={info.platform} size={16} />
+                    <span>{PLATFORMS[info.platform].label}</span>
+                  </div>
+                  <h2 className="text-base font-bold leading-snug break-words">{info.title}</h2>
+                  {info.artist && <p className="mt-0.5 text-xs font-semibold text-[var(--gd-muted)]">{info.artist}</p>}
                   <p className="mt-1 text-xs text-[var(--gd-muted)]">
                     {info.type === "playlist"
-                      ? `Playlist · ${info.items.length} item${info.items.length === 1 ? "" : "s"}`
-                      : `Duration · ${formatDuration(info.duration)}`}
+                      ? `${info.items.length} ${info.platform === "youtube" ? "video" : "track"}${info.items.length === 1 ? "" : "s"}`
+                      : info.carousel
+                        ? `Post with ${info.carouselCount ?? "several"} videos · saved as ZIP`
+                        : `Duration · ${formatDuration(info.duration)}`}
                   </p>
+                  {info.platform === "spotify" && (
+                    <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-[var(--gd-line)] bg-[var(--gd-inner)] px-2.5 py-1.5 text-[11px] leading-snug text-[var(--gd-muted)]">
+                      <Headphones size={12} className="mt-0.5 shrink-0" />
+                      <span>
+                        Spotify audio is protected, so each track is matched to the same song on YouTube and tagged
+                        with Spotify's title, artist and cover.
+                      </span>
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -609,11 +741,11 @@ export default function App() {
                     </span>
                   </div>
 
-                  <ul className="max-h-60 divide-y divide-[var(--gd-line)] overflow-y-auto">
+                  <ul className="max-h-72 divide-y divide-[var(--gd-line)] overflow-y-auto">
                     {info.items.map((item, idx) => (
                       <li key={`${item.id ?? idx}-${idx}`}>
                         <label className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-[var(--gd-raised)]">
-                          <span className="flex min-w-0 flex-1 items-center gap-2">
+                          <span className="flex min-w-0 flex-1 items-center gap-2.5">
                             <input
                               type="checkbox"
                               className="shrink-0 accent-[var(--gd-teal)]"
@@ -621,6 +753,7 @@ export default function App() {
                               onChange={() => handleToggleItem(idx)}
                               disabled={isDownloading}
                             />
+                            <span className="w-5 shrink-0 text-right text-[11px] text-[var(--gd-muted)]">{idx + 1}</span>
                             <span className="truncate">{item.title}</span>
                           </span>
                           {item.duration != null && (
@@ -638,94 +771,68 @@ export default function App() {
           )}
         </div>
 
-        {/* Right column: Options, Download/Cancel, Progress, and GlassFolder results */}
+        {/* Right column: how it works / extension, options, progress, results */}
         <div className="flex min-w-0 flex-col gap-4">
-          {/* Pre-fetch placeholder — only on desktop (hidden on mobile where it stacks below the form) */}
-          {!info && !fetching && (
-            <section className="gd-panel hidden md:flex flex-col justify-center gap-5 py-10" aria-hidden="true">
-              <p className="text-xs font-bold tracking-wide uppercase opacity-60 mb-1">How it works</p>
-              {[
-                { step: "1", label: "Paste a URL", detail: "YouTube video or playlist link" },
-                { step: "2", label: "Fetch & choose", detail: "Select type, quality, and items" },
-                { step: "3", label: "Download", detail: "Saved directly to your disk" },
-              ].map(({ step, label, detail }) => (
-                <div key={step} className="flex items-start gap-3">
-                  <span
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
-                    style={{ background: "var(--gd-teal)", color: "#fff" }}
-                  >
-                    {step}
-                  </span>
-                  <div>
-                    <div className="text-sm font-semibold leading-tight">{label}</div>
-                    <div className="text-xs text-[var(--gd-muted)] mt-0.5">{detail}</div>
-                  </div>
-                </div>
-              ))}
-              <div
-                className="mt-2 rounded-xl border border-[var(--gd-line)] px-3 py-2.5 text-xs text-[var(--gd-muted)]"
-                style={{ background: "var(--gd-inner)" }}
-              >
-                Supports single videos, shorts, and full playlists.
-                <br />
-                Playlists download up to 3 items in parallel and are saved as a ZIP.
-              </div>
-            </section>
+          {showLanding && (
+            <>
+              <ExtensionCard />
+              <p className="px-2 text-[11px] leading-relaxed text-[var(--gd-muted)]">
+                Playlists and albums download 3 items at a time and are saved as a ZIP. Download only content you own
+                or have permission to save.
+              </p>
+            </>
           )}
 
           {info && (
             <section ref={controlsRef} className="gd-panel flex flex-col gap-4" aria-label="Download options">
               <div className="flex flex-col gap-3">
-                <fieldset className="border-0 p-0">
-                  <legend className="mb-1.5 text-xs font-bold tracking-wide uppercase opacity-80">
-                    Type
-                  </legend>
-                  <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Media type">
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={mediaType === "video"}
-                      disabled={isDownloading}
-                      onClick={() => setMediaType("video")}
-                      className={
-                        mediaType === "video"
-                          ? "gd-primary w-full"
-                          : "gd-secondary w-full"
-                      }
-                    >
-                      <Film size={14} />
-                      <span>Video (MP4)</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={mediaType === "audio"}
-                      disabled={isDownloading}
-                      onClick={() => setMediaType("audio")}
-                      className={
-                        mediaType === "audio"
-                          ? "gd-primary w-full"
-                          : "gd-secondary w-full"
-                      }
-                    >
-                      <Music size={14} />
-                      <span>Audio</span>
-                    </button>
+                {audioOnly ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-[var(--gd-line)] bg-[var(--gd-inner)] px-3 py-2 text-xs font-semibold">
+                    <Music size={14} />
+                    <span>{PLATFORMS[info.platform].label} downloads are audio only</span>
                   </div>
-                </fieldset>
+                ) : (
+                  <fieldset className="border-0 p-0">
+                    <legend className="mb-1.5 text-xs font-bold tracking-wide uppercase opacity-80">Type</legend>
+                    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Media type">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={mediaType === "video"}
+                        disabled={isDownloading}
+                        onClick={() => setMediaType("video")}
+                        className={mediaType === "video" ? "gd-primary w-full" : "gd-secondary w-full"}
+                      >
+                        <Film size={14} />
+                        <span>Video (MP4)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={mediaType === "audio"}
+                        disabled={isDownloading}
+                        onClick={() => setMediaType("audio")}
+                        className={mediaType === "audio" ? "gd-primary w-full" : "gd-secondary w-full"}
+                      >
+                        <Music size={14} />
+                        <span>Audio</span>
+                      </button>
+                    </div>
+                  </fieldset>
+                )}
 
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="quality-select" className="text-xs font-bold tracking-wide uppercase opacity-80">
-                    Quality
+                    {mediaType === "audio" ? "Format" : "Quality"}
                   </label>
                   <select
                     id="quality-select"
                     className="gd-input gd-select"
                     value={quality}
                     onChange={(e) => setQuality(e.target.value)}
-                    disabled={isDownloading}
+                    disabled={isDownloading || qualities.length === 1}
                   >
-                    {QUALITY_OPTIONS[mediaType].map((opt) => (
+                    {qualities.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
@@ -735,14 +842,15 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="gd-primary flex-1"
-                  onClick={handleDownload}
-                  disabled={isDownloading}
-                >
-                  <Download size={15} />
-                  <span>{isDownloading ? "Downloading..." : "Download"}</span>
+                <button type="button" className="gd-primary flex-1" onClick={handleDownload} disabled={isDownloading}>
+                  {isDownloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+                  <span>
+                    {isDownloading
+                      ? "Downloading…"
+                      : info.type === "playlist"
+                        ? `Download ${selectedIndices.size} item${selectedIndices.size === 1 ? "" : "s"}`
+                        : "Download"}
+                  </span>
                 </button>
 
                 {isDownloading && (
@@ -759,23 +867,19 @@ export default function App() {
             <section ref={progressRef} className="gd-panel flex flex-col gap-3" aria-label="Download progress">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span
-                  className={
+                  className={`flex items-center gap-1.5 ${
                     job.status === "completed"
                       ? "text-[var(--gd-teal)]"
                       : job.status === "error"
-                      ? "text-[var(--gd-coral)]"
-                      : "text-[var(--gd-ink)]"
-                  }
+                        ? "text-[var(--gd-coral)]"
+                        : "text-[var(--gd-ink)]"
+                  }`}
                 >
-                  {job.status === "packaging"
-                    ? "Creating ZIP..."
-                    : job.status === "completed"
-                    ? "Completed"
-                    : job.status === "cancelled"
-                    ? "Cancelled"
-                    : job.status === "error"
-                    ? "Failed"
-                    : "Downloading..."}
+                  {job.status === "completed" && <CheckCircle2 size={14} />}
+                  {job.status === "error" && <AlertCircle size={14} />}
+                  <span className={isDownloading && job.items.some((i) => i.phase && i.phase !== "downloading") ? "sp-pulse" : ""}>
+                    {jobStatusText(job)}
+                  </span>
                 </span>
                 <span>{(Number(job.percent) || 0).toFixed(1)}%</span>
               </div>
@@ -788,11 +892,11 @@ export default function App() {
                 aria-valuenow={Math.round(Number(job.percent) || 0)}
               >
                 <div
-                  className="h-full rounded-full transition-[width] duration-150"
+                  className="sp-bar"
+                  data-active={isDownloading}
                   style={{
-                    width: `${Math.max(0, Math.min(100, Number(job.percent) || 0))}%`,
-                    backgroundColor:
-                      job.status === "error" ? "var(--gd-coral)" : "var(--gd-teal)",
+                    width: `${Math.max(2, Math.min(100, Number(job.percent) || 0))}%`,
+                    backgroundColor: job.status === "error" ? "var(--gd-coral)" : "var(--gd-teal)",
                   }}
                 />
               </div>
@@ -803,7 +907,7 @@ export default function App() {
               </div>
 
               {job.items.length > 1 && (
-                <ul className="max-h-40 divide-y divide-[var(--gd-line)] overflow-y-auto rounded-xl border border-[var(--gd-line)] bg-[var(--gd-inner)]">
+                <ul className="max-h-44 divide-y divide-[var(--gd-line)] overflow-y-auto rounded-xl border border-[var(--gd-line)] bg-[var(--gd-inner)]">
                   {job.items.map((item) => (
                     <li key={item.index} className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px]">
                       <span className="truncate">{item.title}</span>
@@ -812,19 +916,11 @@ export default function App() {
                           item.status === "error"
                             ? "shrink-0 font-semibold text-[var(--gd-coral)]"
                             : item.status === "completed"
-                            ? "shrink-0 font-semibold text-[var(--gd-teal)]"
-                            : "shrink-0 text-[var(--gd-muted)]"
+                              ? "shrink-0 font-semibold text-[var(--gd-teal)]"
+                              : "shrink-0 text-[var(--gd-muted)]"
                         }
                       >
-                        {item.status === "completed"
-                          ? "Done"
-                          : item.status === "error"
-                          ? "Failed"
-                          : item.status === "cancelled"
-                          ? "Cancelled"
-                          : item.status === "downloading"
-                          ? `${Math.round(item.percent)}%`
-                          : "Queued"}
+                        {phaseLabel(item)}
                       </span>
                     </li>
                   ))}
@@ -899,7 +995,7 @@ export default function App() {
           )}
         </div>
       </div>
+
     </GlassyShell>
   );
 }
-

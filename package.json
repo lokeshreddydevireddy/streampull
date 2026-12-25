@@ -6,6 +6,7 @@
   "main": "src/server.js",
   "scripts": {
     "build": "vite build",
+    "typecheck": "tsc --noEmit",
     "dev:client": "vite",
     "start": "node src/server.js",
     "test": "node --test \"test/*.test.js\""

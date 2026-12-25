@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ZipArchive } from 'archiver';
 import express from 'express';
 import open from 'open';
-import { DIST_DIR, DOWNLOAD_DIR, HOST, PORT } from './config.js';
+import { DIST_DIR, DOWNLOAD_DIR, EXTENSION_DIR, HOST, PORT } from './config.js';
 import { formatInstallInstructions, runPreflight } from './preflight.js';
 import { createApiRouter } from './routes/api.js';
 import { createJobManager } from './services/jobManager.js';
@@ -18,6 +19,21 @@ export function createApp({ jobManager = createJobManager(), getInfoFn = getMedi
   app.use(express.json());
   app.use(express.static(DIST_DIR));
   app.use('/api', createApiRouter({ jobManager, getInfoFn }));
+
+  // The browser extension, zipped on demand so users can "Load unpacked" it.
+  app.get('/extension.zip', (_req, res) => {
+    if (!fs.existsSync(EXTENSION_DIR)) {
+      res.status(404).json({ error: 'Extension files are not available.' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="streampull-extension.zip"');
+    const archive = new ZipArchive({ zlib: { level: 9 } });
+    archive.on('error', () => res.destroy());
+    archive.pipe(res);
+    archive.directory(EXTENSION_DIR, 'streampull-extension');
+    archive.finalize();
+  });
 
   app.use((err, _req, res, _next) => {
     if (err instanceof SyntaxError && 'body' in err) {

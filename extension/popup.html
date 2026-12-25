@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StreamPull</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="icons/icon32.png" alt="" width="22" height="22" />
+        <span><span class="light">Stream</span><b>Pull</b></span>
+      </div>
+      <button id="settings-btn" class="icon-btn" title="Server address" aria-label="Server address">&#9881;</button>
+    </header>
+
+    <main>
+      <section id="page" class="card" hidden>
+        <div class="page-title">
+          <span id="platform-badge" class="badge"></span>
+          <span id="page-title" class="title"></span>
+        </div>
+      </section>
+
+      <section id="message" class="notice" hidden></section>
+
+      <section id="options" hidden>
+        <div id="type-row" class="segmented" role="radiogroup" aria-label="Type">
+          <button type="button" role="radio" data-type="video" aria-checked="true">Video</button>
+          <button type="button" role="radio" data-type="audio" aria-checked="false">Audio</button>
+        </div>
+        <button id="download-btn" class="primary" type="button">Download</button>
+        <button id="open-btn" class="link" type="button">Open in StreamPull to choose options</button>
+      </section>
+
+      <section id="progress" class="card" hidden>
+        <div class="progress-head">
+          <span id="progress-label">Downloading…</span>
+          <span id="progress-percent">0%</span>
+        </div>
+        <div class="bar"><div id="progress-bar"></div></div>
+        <div id="progress-meta" class="meta"></div>
+        <button id="done-btn" class="link" type="button" hidden>Dismiss</button>
+      </section>
+
+      <section id="offline" class="card" hidden>
+        <p><b>StreamPull isn't running.</b></p>
+        <p class="meta">Start it on this computer (<code>npm start</code> or <code>docker compose up -d</code>), then retry.</p>
+        <button id="retry-btn" class="primary" type="button">Retry</button>
+      </section>
+
+      <section id="settings" class="card" hidden>
+        <label for="server-input" class="meta">StreamPull address</label>
+        <input id="server-input" type="text" spellcheck="false" placeholder="http://127.0.0.1:3000" />
+        <div class="row">
+          <button id="save-server" class="primary" type="button">Save</button>
+          <button id="cancel-server" class="link" type="button">Cancel</button>
+        </div>
+        <p id="server-error" class="error" hidden></p>
+      </section>
+    </main>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

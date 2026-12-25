@@ -307,8 +307,6 @@ const shellStyles = `
 `;
 
 export function GlassyShell({
-  workspaceName = "StreamPull",
-  subtitle = "Local Media Downloader",
   panelFrost = 14,
   theme,
   onToggleTheme,
@@ -390,22 +388,22 @@ export function GlassyShell({
               viewBox="0 0 32 32"
               fill="none"
               aria-hidden="true"
-              style={{ flexShrink: 0 }}
+              style={{ flexShrink: 0, color: "var(--gd-ink)" }}
             >
               {/* Arrow shaft */}
-              <line x1="16" y1="2" x2="16" y2="20" stroke="white" strokeWidth="2" strokeLinecap="round" />
+              <line x1="16" y1="2" x2="16" y2="20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               {/* Arrow head */}
-              <polyline points="10,15 16,22 22,15" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <polyline points="10,15 16,22 22,15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
               {/* Waveform line 1 — full opacity */}
-              <path d="M4 26 Q8 22 12 26 Q16 30 20 26 Q24 22 28 26" stroke="white" strokeWidth="2" strokeLinecap="round" fill="none" opacity="1" />
+              <path d="M4 26 Q8 22 12 26 Q16 30 20 26 Q24 22 28 26" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" opacity="1" />
               {/* Waveform line 2 — medium opacity, tighter */}
-              <path d="M6 29 Q10 26 14 29 Q18 32 22 29 Q25 26 28 29" stroke="white" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.5" />
+              <path d="M6 29 Q10 26 14 29 Q18 32 22 29 Q25 26 28 29" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.5" />
             </svg>
 
             {/* Text: "Stream" light + "Pull" bold */}
             <span
               style={{
-                color: "white",
+                color: "var(--gd-ink)",
                 fontSize: "1.4rem",
                 letterSpacing: "0.5px",
                 lineHeight: 1,

@@ -38,6 +38,9 @@ RUN npm ci --omit=dev
 # Copy backend source
 COPY src ./src
 
+# Browser extension (served as /extension.zip)
+COPY extension ./extension
+
 # Copy the pre-built frontend from Stage 1
 COPY --from=builder /app/dist ./dist
 

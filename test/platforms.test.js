@@ -293,6 +293,21 @@ describe('Multi-platform download API', () => {
     throw new Error('job did not finish');
   }
 
+  it('GET /extension.zip serves the browser extension as a zip with a valid manifest', async () => {
+    const res = await fetch(`${baseUrl}/extension.zip`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'application/zip');
+    const bytes = Buffer.from(await res.arrayBuffer());
+    assert.equal(bytes.subarray(0, 2).toString(), 'PK');
+    const text = bytes.toString('latin1');
+    for (const name of ['manifest.json', 'popup.html', 'popup.js', 'background.js', 'lib.js']) {
+      assert.ok(text.includes(`streampull-extension/${name}`), `${name} missing from zip`);
+    }
+    const manifest = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
+    assert.equal(manifest.manifest_version, 3);
+    assert.ok(manifest.permissions.includes('downloads'));
+  });
+
   it('POST /api/info accepts every platform and reports which one it detected', async () => {
     for (const [url, platform] of [
       ['https://www.youtube.com/watch?v=abc', 'youtube'],
