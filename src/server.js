@@ -31,7 +31,7 @@ export function createApp({ jobManager = createJobManager(), getInfoFn = getMedi
     const archive = new ZipArchive({ zlib: { level: 9 } });
     archive.on('error', () => res.destroy());
     archive.pipe(res);
-    archive.directory(EXTENSION_DIR, 'streampull-extension');
+    archive.directory(EXTENSION_DIR, false);
     archive.finalize();
   });
 

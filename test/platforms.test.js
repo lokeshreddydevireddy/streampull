@@ -301,7 +301,7 @@ describe('Multi-platform download API', () => {
     assert.equal(bytes.subarray(0, 2).toString(), 'PK');
     const text = bytes.toString('latin1');
     for (const name of ['manifest.json', 'popup.html', 'popup.js', 'background.js', 'lib.js']) {
-      assert.ok(text.includes(`streampull-extension/${name}`), `${name} missing from zip`);
+      assert.ok(text.includes(name), `${name} missing from zip`);
     }
     const manifest = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
     assert.equal(manifest.manifest_version, 3);

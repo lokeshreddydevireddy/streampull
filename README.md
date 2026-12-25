@@ -54,11 +54,18 @@ StreamPull finds yt-dlp on your `PATH`, or via `python -m yt_dlp` if pip put it 
 
 ## Browser extension
 
-1. Open the app and click **Download extension (.zip)** on the home page, then unzip it.
-2. Go to `chrome://extensions` (or `edge://extensions`), turn on **Developer mode** and click **Load unpacked**.
-3. Choose the unzipped folder and pin StreamPull to the toolbar.
+Works in Chrome, Edge and Brave. Setup is one time.
 
-On any YouTube, Spotify, JioSaavn or Instagram page, click the extension and press **Download**. The file goes straight to your browser's Downloads folder. Playlists and albums open in the app so you can pick tracks, and right-clicking any link offers **Open link in StreamPull**. StreamPull must be running (`http://127.0.0.1:3000` by default; change it with the gear icon in the popup).
+1. Open the app and click **Download extension (.zip)**. The file `streampull-extension.zip` lands in your Downloads folder. (If you cloned the repo you can skip this and use the `extension/` folder directly.)
+2. **Extract** the zip. On Windows right-click it and choose *Extract All*, on Mac double-click it. Chrome cannot load a zip, it needs the extracted folder.
+3. Open `chrome://extensions` (Edge: `edge://extensions`) in a new tab. Browsers do not let a website open this page, so type or paste it.
+4. Turn on **Developer mode** (top right).
+5. Click **Load unpacked**, select the extracted folder (the one containing `manifest.json`) and press *Select Folder*.
+6. Click the puzzle icon in the toolbar and pin **StreamPull**.
+
+Now open any YouTube, Spotify, JioSaavn or Instagram page, click the extension and press **Download**. The file goes straight to your browser's Downloads folder. Playlists and albums open in the app so you can pick tracks, and right-clicking any link offers **Open link in StreamPull**.
+
+StreamPull must be running (`http://127.0.0.1:3000` by default, change it with the gear icon in the popup). Keep the extracted folder in place, the browser loads the extension from it.
 
 ## Instagram and logins
 
